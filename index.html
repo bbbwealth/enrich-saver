@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Malaysia Airlines Enrich Saver Redemption Dashboard + Value Calculator</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        mas: {
+                            navy: '#000080',
+                            red: '#DC0000',
+                            gold: '#FFD700',
+                            light: '#F8F9FC',
+                            dark: '#0F172A'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    boxShadow: {
+                        'glass': '0 8px 32px 0 rgba(31, 38, 135, 0.07)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #F1F5F9;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(0, 0, 128, 0.05) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(220, 0, 0, 0.05) 0px, transparent 50%);
+        }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        .mas-gradient-text {
+            background: linear-gradient(135deg, #000080 0%, #DC0000 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 250px;
+            width: 100%;
+        }
+
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #DC0000;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 2px 6px rgba(220, 0, 0, 0.4);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #E2E8F0;
+            border-radius: 2px;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+
+        .row-hover:hover {
+            background-color: rgba(0, 0, 128, 0.03);
+            transform: scale(1.002);
+            transition: all 0.2s ease;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        .tax-badge {
+            background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+            border: 1px solid #86efac;
+            color: #166534;
+        }
+
+        .value-good {
+            background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+
+        .value-bad {
+            background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+        
+        .input-field {
+            transition: all 0.2s;
+        }
+        .input-field:focus {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 128, 0.1);
+        }
+    </style>
+<base target="_blank">
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <!-- Comparison Bar (Sticky) -->
+    <div id="comparison-bar" class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] transform translate-y-full transition-transform duration-300 z-40 p-4">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-4 overflow-x-auto">
+                <span class="font-semibold text-mas-navy whitespace-nowrap">Comparing (<span id="compare-count">0</span>/3):</span>
+                <div id="compare-chips" class="flex gap-2"></div>
+            </div>
+            <div class="flex gap-3 ml-4">
+                <button onclick="clearComparison()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:text-mas-red transition-colors">Clear</button>
+                <button onclick="showComparisonModal()" class="px-6 py-2 bg-mas-navy text-white rounded-lg text-sm font-medium hover:bg-blue-900 transition-colors shadow-lg shadow-blue-900/20">View Comparison</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-30 glass-panel border-b border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-mas-navy rounded-lg flex items-center justify-center text-white">
+                    <i data-lucide="plane" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-mas-navy tracking-tight">Enrich <span class="text-mas-red">Saver</span></h1>
+                    <p class="text-xs text-slate-500 font-medium">Redemption + Value Calculator</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <button onclick="exportCSV()" class="hidden sm:flex items-center gap-2 px-4 py-2 text-sm font-medium text-mas-navy bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    Export CSV
+                </button>
+                <div class="text-right hidden md:block">
+                    <p class="text-xs text-slate-400">Last Updated</p>
+                    <p class="text-sm font-mono font-medium text-slate-600" id="last-updated">Today</p>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-32">
+        
+        <!-- Hero / Calculator Section -->
+        <section class="grid lg:grid-cols-3 gap-6 mb-8">
+            <!-- Points Calculator Widget -->
+            <div class="lg:col-span-2 bg-gradient-to-br from-mas-navy to-blue-900 rounded-2xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -mr-16 -mt-16 blur-3xl"></div>
+                <div class="absolute bottom-0 left-0 w-48 h-48 bg-mas-red/10 rounded-full -ml-10 -mb-10 blur-2xl"></div>
+                
+                <div class="relative z-10">
+                    <div class="flex items-center gap-2 mb-6">
+                        <i data-lucide="calculator" class="w-5 h-5 text-mas-gold"></i>
+                        <h2 class="text-lg font-semibold text-mas-gold">Redemption Calculator (含税费)</h2>
+                    </div>
+
+                    <div class="grid sm:grid-cols-3 gap-4 mb-6">
+                        <div class="sm:col-span-1">
+                            <label class="block text-xs font-medium text-blue-200 mb-2">Destination</label>
+                            <select id="calc-destination" onchange="calculatePoints()" class="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-mas-gold focus:ring-1 focus:ring-mas-gold appearance-none cursor-pointer">
+                                <option value="" class="text-slate-800">Select destination...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-blue-200 mb-2">Trip Type</label>
+                            <div class="flex bg-black/20 rounded-lg p-1">
+                                <button onclick="setTripType('oneway')" id="btn-oneway" class="flex-1 py-2 rounded-md text-sm font-medium transition-all bg-white/20 text-white shadow-sm">One-Way</button>
+                                <button onclick="setTripType('round')" id="btn-round" class="flex-1 py-2 rounded-md text-sm font-medium transition-all text-blue-200 hover:text-white">Round-Trip</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-blue-200 mb-2">Class</label>
+                            <div class="flex bg-black/20 rounded-lg p-1">
+                                <button onclick="setClass('economy')" id="btn-economy" class="flex-1 py-2 rounded-md text-sm font-medium transition-all bg-white/20 text-white shadow-sm">Economy</button>
+                                <button onclick="setClass('business')" id="btn-business" class="flex-1 py-2 rounded-md text-sm font-medium transition-all text-blue-200 hover:text-white">Business</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-black/20 rounded-xl p-6 backdrop-blur-sm border border-white/10">
+                        <div class="grid grid-cols-2 gap-6">
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-blue-200 text-sm">Points Required</span>
+                                    <button onclick="copyPoints()" class="text-xs flex items-center gap-1 text-mas-gold hover:text-white transition-colors">
+                                        <i data-lucide="copy" class="w-3 h-3"></i> Copy
+                                    </button>
+                                </div>
+                                <div class="flex items-baseline gap-2">
+                                    <span id="result-points" class="text-4xl font-bold font-mono tracking-tight">0</span>
+                                    <span class="text-blue-300 font-medium text-sm">pts</span>
+                                </div>
+                            </div>
+                            <div class="border-l border-white/10 pl-6">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-blue-200 text-sm">Tax & Fees (MYR)</span>
+                                    <i data-lucide="receipt" class="w-3 h-3 text-blue-300"></i>
+                                </div>
+                                <div class="flex items-baseline gap-2">
+                                    <span class="text-2xl font-bold text-mas-gold">RM</span>
+                                    <span id="result-tax" class="text-4xl font-bold font-mono tracking-tight text-mas-gold">0</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4 h-2 bg-white/10 rounded-full overflow-hidden">
+                            <div id="points-progress" class="h-full bg-gradient-to-r from-mas-gold to-yellow-500 w-0 transition-all duration-500"></div>
+                        </div>
+                        <div class="mt-2 flex justify-between text-xs text-blue-300">
+                            <span id="calc-breakdown">Select a destination to see details</span>
+                            <span id="tax-breakdown">Tax not included in points</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sweet Spot Cards -->
+            <div class="lg:col-span-1 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-slate-400 uppercase tracking-wider">Sweet Spots</h3>
+                    <span class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-medium">Best Value</span>
+                </div>
+                <div id="sweet-spots" class="space-y-3">
+                    <!-- Populated by JS -->
+                </div>
+                
+                <!-- Tax Notice -->
+                <div class="bg-blue-50 border border-blue-100 rounded-lg p-4 mt-4">
+                    <div class="flex items-start gap-3">
+                        <i data-lucide="info" class="w-5 h-5 text-mas-navy mt-0.5"></i>
+                        <div>
+                            <h4 class="font-semibold text-mas-navy text-sm">Tax Updated</h4>
+                            <p class="text-xs text-slate-600 mt-1">Table shows one-way tax (½ of your return numbers). Value Calc accepts your original return totals.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- NEW: Value Calculator Section -->
+        <section class="mb-8">
+            <div class="glass-panel rounded-2xl shadow-lg border border-slate-200 overflow-hidden bg-gradient-to-br from-white to-slate-50">
+                <div class="bg-mas-navy/5 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-mas-gold rounded-full flex items-center justify-center text-mas-navy">
+                            <i data-lucide="scale" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-mas-navy">Points Value Calculator</h3>
+                            <p class="text-xs text-slate-600">Check if your redemption is worth it (Target: ≥RM0.035/pt)</p>
+                        </div>
+                    </div>
+                    <div class="text-right hidden sm:block">
+                        <div class="text-xs text-slate-500">Your Cost Basis</div>
+                        <div class="font-mono font-bold text-mas-red">RM0.02/pt</div>
+                    </div>
+                </div>
+                
+                <div class="p-6 grid md:grid-cols-3 gap-6">
+                    <!-- Inputs -->
+                    <div class="space-y-4">
+                        <!-- Trip Type Toggle for Value Calc -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-2 uppercase tracking-wider">Trip Type for this Calculation</label>
+                            <div class="flex bg-slate-100 rounded-lg p-1 border border-slate-200">
+                                <button onclick="setValueTripType('oneway')" id="val-btn-oneway" class="flex-1 py-2 rounded-md text-sm font-medium transition-all text-slate-600 hover:text-mas-navy">One-Way</button>
+                                <button onclick="setValueTripType('round')" id="val-btn-round" class="flex-1 py-2 rounded-md text-sm font-medium transition-all bg-white text-mas-navy shadow-sm border border-slate-200">Round-Trip (Return)</button>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1 italic">Ensure Points, Tax, and Market Price are for same trip type</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-2">
+                                Points Required <span id="val-points-label" class="text-xs font-normal text-slate-500">(Return)</span>
+                            </label>
+                            <input type="number" id="val-points" placeholder="e.g. 76600" oninput="calculateValue()"
+                                class="input-field w-full px-4 py-3 rounded-lg border border-slate-300 focus:outline-none focus:border-mas-navy focus:ring-2 focus:ring-mas-navy/20 font-mono text-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-2">
+                                Tax/Fees to Pay <span id="val-tax-label" class="text-xs font-normal text-slate-500">(Return)</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 font-medium">RM</span>
+                                <input type="number" id="val-tax" placeholder="e.g. 687" oninput="calculateValue()"
+                                    class="input-field w-full pl-10 pr-4 py-3 rounded-lg border border-slate-300 focus:outline-none focus:border-mas-navy focus:ring-2 focus:ring-mas-navy/20 font-mono text-lg">
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1">Cash component you must pay</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-2">
+                                Market Price of Ticket <span id="val-market-label" class="text-xs font-normal text-slate-500">(Return)</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 font-medium">RM</span>
+                                <input type="number" id="val-market" placeholder="e.g. 4500" oninput="calculateValue()"
+                                    class="input-field w-full pl-10 pr-4 py-3 rounded-lg border border-slate-300 focus:outline-none focus:border-mas-navy focus:ring-2 focus:ring-mas-navy/20 font-mono text-lg">
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">Current cash price if buying outright</p>
+                        </div>
+                        
+                        <div class="bg-slate-100 rounded-lg p-3 border border-slate-200">
+                            <div class="flex justify-between text-sm mb-1">
+                                <span class="text-slate-600">Net Value:</span>
+                                <span class="font-mono font-semibold text-slate-800" id="val-net">RM0</span>
+                            </div>
+                            <div class="flex justify-between text-xs text-slate-500">
+                                <span>Market - Tax</span>
+                                <span id="val-net-calc">RM0 - RM0</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-blue-50 rounded-lg p-3 border border-blue-100">
+                            <div class="text-xs font-medium text-blue-800 mb-1">Calculation Logic</div>
+                            <div class="text-xs text-blue-600">Value = (Market - Tax) / Points</div>
+                        </div>
+                    </div>
+
+                    <!-- Results -->
+                    <div class="bg-slate-50 rounded-xl p-6 border border-slate-200 flex flex-col justify-center items-center text-center relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-mas-gold/10 rounded-full -mr-10 -mt-10 blur-2xl"></div>
+                        
+                        <div class="relative z-10 w-full">
+                            <div class="text-sm font-medium text-slate-600 mb-1">Value per Point</div>
+                            <div class="text-5xl font-bold font-mono text-mas-navy mb-2" id="val-per-point">RM0.000</div>
+                            
+                            <div id="val-verdict" class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold mb-4 bg-slate-200 text-slate-600">
+                                <i data-lucide="minus" class="w-4 h-4"></i>
+                                <span>Enter values</span>
+                            </div>
+
+                            <div class="space-y-2 text-xs">
+                                <div class="flex justify-between items-center py-2 border-b border-slate-200">
+                                    <span class="text-slate-600">Your Cost:</span>
+                                    <span class="font-mono font-medium text-red-600">RM0.020</span>
+                                </div>
+                                <div class="flex justify-between items-center py-2">
+                                    <span class="text-slate-600">Margin:</span>
+                                    <span class="font-mono font-bold" id="val-margin">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Fill Buttons - Fixed Logic -->
+                <div class="px-6 pb-6">
+                    <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Quick Fill (Your Original Data)</div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="fillValueCalc('Paris', 38300, 687)" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium hover:border-mas-navy hover:text-mas-navy transition-colors">Paris (38.3k pts + RM687)</button>
+                        <button onclick="fillValueCalc('London', 33000, 1071)" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium hover:border-mas-navy hover:text-mas-navy transition-colors">London (33k pts + RM1071)</button>
+                        <button onclick="fillValueCalc('Tokyo', 20400, 791)" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium hover:border-mas-navy hover:text-mas-navy transition-colors">Tokyo (20.4k pts + RM791)</button>
+                        <button onclick="fillValueCalc('Auckland', 35000, 499)" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium hover:border-mas-navy hover:text-mas-navy transition-colors">Auckland (35k pts + RM499)</button>
+                        <button onclick="fillValueCalc('Bangkok', 7200, 251)" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium hover:border-mas-navy hover:text-mas-navy transition-colors">Bangkok (7.2k pts + RM251)</button>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2 italic">* Click to fill: 38.3k/33k/etc are <strong>one-way points</strong>, 687/1071/etc are <strong>return tax</strong>. System auto-adjusts based on Round-trip/One-way toggle above.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Analytics Section -->
+        <section class="grid md:grid-cols-2 gap-6 mb-8">
+            <div class="glass-panel rounded-xl p-6 shadow-sm">
+                <h3 class="text-sm font-bold text-slate-700 mb-4 flex items-center gap-2">
+                    <i data-lucide="pie-chart" class="w-4 h-4 text-mas-navy"></i>
+                    Destination Distribution
+                </h3>
+                <div class="chart-container flex justify-center">
+                    <canvas id="doughnutChart"></canvas>
+                </div>
+            </div>
+            
+            <!-- Value Guide Card -->
+            <div class="glass-panel rounded-xl p-6 shadow-sm flex flex-col justify-center">
+                <h3 class="text-sm font-bold text-slate-700 mb-4 flex items-center gap-2">
+                    <i data-lucide="book-open" class="w-4 h-4 text-mas-gold"></i>
+                    Value Guide
+                </h3>
+                <div class="space-y-4">
+                    <div class="flex items-start gap-3 p-3 bg-green-50 rounded-lg border border-green-100">
+                        <div class="w-2 h-2 rounded-full bg-green-500 mt-2"></div>
+                        <div>
+                            <div class="font-semibold text-green-800 text-sm">≥ RM0.035 per point</div>
+                            <div class="text-xs text-green-700 mt-0.5">Worth redeeming! You're getting good value above your cost basis (RM0.02).</div>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-100">
+                        <div class="w-2 h-2 rounded-full bg-red-500 mt-2"></div>
+                        <div>
+                            <div class="font-semibold text-red-800 text-sm">< RM0.035 per point</div>
+                            <div class="text-xs text-red-700 mt-0.5">Consider paying cash instead or look for better redemptions.</div>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
+                        <div class="w-2 h-2 rounded-full bg-blue-500 mt-2"></div>
+                        <div>
+                            <div class="font-semibold text-blue-800 text-sm">Data Structure</div>
+                            <div class="text-xs text-blue-700 mt-0.5">Quick Fill: One-way points + Return tax. Toggle above switches both appropriately.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Filters & Grid -->
+        <section class="glass-panel rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <!-- Filter Bar -->
+            <div class="p-4 border-b border-slate-200 bg-slate-50/50 space-y-4">
+                <div class="flex flex-col lg:flex-row gap-4 justify-between">
+                    <!-- Region Tabs -->
+                    <div class="flex overflow-x-auto pb-2 lg:pb-0 gap-2 no-scrollbar" id="region-filters">
+                        <button onclick="filterRegion('All')" class="region-btn active px-4 py-2 rounded-full text-sm font-medium bg-mas-navy text-white whitespace-nowrap transition-all">All</button>
+                        <!-- Populated by JS -->
+                    </div>
+
+                    <!-- Search & Controls -->
+                    <div class="flex gap-3">
+                        <div class="relative">
+                            <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+                            <input type="text" id="search-input" placeholder="Search destination..." oninput="applyFilters()" 
+                                class="pl-10 pr-4 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-mas-navy focus:ring-2 focus:ring-mas-navy/20 w-full sm:w-64">
+                        </div>
+                        <select id="class-filter" onchange="applyFilters()" class="px-4 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-mas-navy bg-white">
+                            <option value="both">Both Classes</option>
+                            <option value="economy">Economy Only</option>
+                            <option value="business">Business Only</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Points Range -->
+                <div class="flex items-center gap-4 pt-2 border-t border-slate-200">
+                    <span class="text-xs font-medium text-slate-500 whitespace-nowrap">Max Points:</span>
+                    <input type="range" id="points-range" min="0" max="200000" step="1000" value="200000" oninput="updateRangeLabel(); applyFilters()">
+                    <span id="range-value" class="text-xs font-mono font-bold text-mas-navy w-20 text-right">200k</span>
+                </div>
+            </div>
+
+            <!-- Data Grid -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500 font-semibold">
+                            <th class="px-6 py-4 cursor-pointer hover:bg-slate-100 transition-colors group" onclick="sortBy('region')">
+                                Region <i data-lucide="arrow-up-down" class="inline w-3 h-3 ml-1 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                            </th>
+                            <th class="px-6 py-4 cursor-pointer hover:bg-slate-100 transition-colors group" onclick="sortBy('to')">
+                                Destination <i data-lucide="arrow-up-down" class="inline w-3 h-3 ml-1 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                            </th>
+                            <th class="px-6 py-4 cursor-pointer hover:bg-slate-100 transition-colors group text-right" onclick="sortBy('economy')">
+                                Economy <i data-lucide="arrow-up-down" class="inline w-3 h-3 ml-1 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                            </th>
+                            <th class="px-6 py-4 cursor-pointer hover:bg-slate-100 transition-colors group text-right" onclick="sortBy('business')">
+                                Business <i data-lucide="arrow-up-down" class="inline w-3 h-3 ml-1 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                            </th>
+                            <th class="px-6 py-4 cursor-pointer hover:bg-slate-100 transition-colors group text-right" onclick="sortBy('tax_myr')">
+                                <span class="flex items-center justify-end gap-1">
+                                    Tax (MYR) One-Way
+                                    <i data-lucide="arrow-up-down" class="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                                </span>
+                            </th>
+                            <th class="px-6 py-4 text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="grid-body" class="divide-y divide-slate-100 text-sm">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+                <div id="empty-state" class="hidden py-12 text-center">
+                    <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-400">
+                        <i data-lucide="search-x" class="w-8 h-8"></i>
+                    </div>
+                    <p class="text-slate-500 font-medium">No destinations match your filters</p>
+                    <button onclick="resetFilters()" class="mt-2 text-mas-navy hover:text-mas-red font-medium text-sm">Reset filters</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Comparison Modal -->
+    <div id="compare-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col animate-fade-in">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <h3 class="text-lg font-bold text-mas-navy">Destination Comparison (含税费)</h3>
+                <button onclick="closeComparisonModal()" class="p-2 hover:bg-slate-200 rounded-full transition-colors">
+                    <i data-lucide="x" class="w-5 h-5 text-slate-500"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-auto">
+                <div id="compare-content" class="grid gap-4">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Data with Updated Tax (MYR) - One-way values (User's return numbers divided by 2) ---
+        const rawData = [
+            {"region": "Domestic Peninsular", "from": "Kuala Lumpur", "to": "Alor Setar, Johor Bahru, Kota Bharu, Terengganu, Kuantan", "economy": 2100, "business": 9300, "tax_myr": 35},
+            {"region": "Domestic Peninsular", "from": "Kuala Lumpur", "to": "Langkawi, Penang", "economy": 2300, "business": 9300, "tax_myr": 35},
+            {"region": "Domestic Sarawak", "from": "Kuala Lumpur", "to": "Kuching", "economy": 3900, "business": 18000, "tax_myr": 35},
+            {"region": "Domestic Sarawak", "from": "Kuala Lumpur", "to": "Miri, Sibu", "economy": 3200, "business": 18000, "tax_myr": 35},
+            {"region": "Domestic Sarawak", "from": "Kuala Lumpur", "to": "Bintulu", "economy": 3000, "business": 18000, "tax_myr": 35},
+            {"region": "Domestic Sabah", "from": "Kuala Lumpur", "to": "Sandakan, Labuan", "economy": 4400, "business": 21300, "tax_myr": 35},
+            {"region": "Domestic Sabah", "from": "Kuala Lumpur", "to": "Kota Kinabalu, Tawau", "economy": 4600, "business": 21300, "tax_myr": 35},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Kertajati", "economy": 3700, "business": 11900, "tax_myr": 145},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Phuket", "economy": 5000, "business": 15900, "tax_myr": 152},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Medan", "economy": 4200, "business": 16900, "tax_myr": 138},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Ho Chi Minh", "economy": 7100, "business": 18900, "tax_myr": 165},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Da Nang", "economy": 5400, "business": 19200, "tax_myr": 158},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Hanoi", "economy": 6900, "business": 19400, "tax_myr": 168},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Yangon", "economy": 7300, "business": 19500, "tax_myr": 155},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Singapore", "economy": 5400, "business": 20000, "tax_myr": 148},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Bangkok", "economy": 7200, "business": 20000, "tax_myr": 126}, // 251/2
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Surabaya", "economy": 6700, "business": 20400, "tax_myr": 148},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Jakarta", "economy": 6700, "business": 21400, "tax_myr": 155},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Phnom Penh", "economy": 6700, "business": 21600, "tax_myr": 162},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Chiang Mai", "economy": 8000, "business": 24200, "tax_myr": 126}, // 251/2
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Denpasar", "economy": 8500, "business": 25000, "tax_myr": 168},
+            {"region": "ASEAN", "from": "Kuala Lumpur", "to": "Manila", "economy": 11700, "business": 36900, "tax_myr": 103}, // 206/2
+            {"region": "China", "from": "Kuala Lumpur", "to": "Guangzhou", "economy": 13400, "business": 45000, "tax_myr": 123}, // 246/2
+            {"region": "China", "from": "Kuala Lumpur", "to": "Hong Kong", "economy": 13800, "business": 45000, "tax_myr": 187}, // 374/2
+            {"region": "China", "from": "Kuala Lumpur", "to": "Xiamen", "economy": 16000, "business": 37100, "tax_myr": 123}, // 246/2
+            {"region": "China", "from": "Kuala Lumpur", "to": "Shanghai", "economy": 18800, "business": 47500, "tax_myr": 123}, // 246/2
+            {"region": "China", "from": "Kuala Lumpur", "to": "Beijing", "economy": 19100, "business": 48700, "tax_myr": 123}, // 246/2
+            {"region": "Middle East", "from": "Kuala Lumpur", "to": "Doha", "economy": 37200, "business": 168600, "tax_myr": 385},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Maldives", "economy": 5500, "business": 16300, "tax_myr": 288},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Thiruvananthapuram", "economy": 7600, "business": 18200, "tax_myr": 165},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Amritsar", "economy": 8400, "business": 19000, "tax_myr": 185},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Ahmedabad", "economy": 9000, "business": 19700, "tax_myr": 178},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Cochin", "economy": 11300, "business": 31300, "tax_myr": 162},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Chennai", "economy": 11900, "business": 31800, "tax_myr": 168},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Bangalore", "economy": 12300, "business": 35400, "tax_myr": 175},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Hyderabad", "economy": 13400, "business": 42700, "tax_myr": 172},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Kathmandu", "economy": 17400, "business": 43800, "tax_myr": 195},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Mumbai", "economy": 17200, "business": 44000, "tax_myr": 188},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Dhaka", "economy": 17500, "business": 44400, "tax_myr": 205},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "Colombo", "economy": 9700, "business": 46000, "tax_myr": 178},
+            {"region": "South Asia", "from": "Kuala Lumpur", "to": "New Delhi", "economy": 16800, "business": 50800, "tax_myr": 195},
+            {"region": "North Asia", "from": "Kuala Lumpur", "to": "Taipei", "economy": 13800, "business": 36900, "tax_myr": 129}, // 257/2
+            {"region": "North Asia", "from": "Kuala Lumpur", "to": "Osaka", "economy": 19600, "business": 50000, "tax_myr": 396}, // 791/2
+            {"region": "North Asia", "from": "Kuala Lumpur", "to": "Narita", "economy": 20400, "business": 50000, "tax_myr": 396}, // 791/2
+            {"region": "North Asia", "from": "Kuala Lumpur", "to": "Incheon", "economy": 20000, "business": 50000, "tax_myr": 129}, // 257/2
+            {"region": "Australia & NZ", "from": "Kuala Lumpur", "to": "Perth", "economy": 19600, "business": 55000, "tax_myr": 285},
+            {"region": "Australia & NZ", "from": "Kuala Lumpur", "to": "Sydney, Melbourne, Adelaide", "economy": 25000, "business": 75000, "tax_myr": 365},
+            {"region": "Australia & NZ", "from": "Kuala Lumpur", "to": "Auckland", "economy": 35000, "business": 105000, "tax_myr": 250}, // 499/2
+            {"region": "Europe", "from": "Kuala Lumpur", "to": "London", "economy": 33000, "business": 108000, "tax_myr": 536}, // 1071/2
+            {"region": "Europe", "from": "Kuala Lumpur", "to": "Paris", "economy": 38300, "business": 160100, "tax_myr": 344} // 687/2
+        ];
+
+        // --- State ---
+        let state = {
+            data: rawData,
+            filtered: rawData,
+            filters: {
+                region: 'All',
+                search: '',
+                class: 'both',
+                maxPoints: 200000
+            },
+            sort: {
+                key: null,
+                order: 'asc'
+            },
+            calculator: {
+                destination: '',
+                tripType: 'oneway',
+                class: 'economy'
+            },
+            valueCalc: {
+                tripType: 'round' // Default to round-trip for value calc
+            },
+            comparison: []
+        };
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            init();
+        });
+
+        function init() {
+            document.getElementById('last-updated').textContent = new Date().toLocaleDateString();
+            populateRegions();
+            populateCalculatorDropdown();
+            renderGrid();
+            initCharts();
+            renderSweetSpots();
+            lucide.createIcons();
+        }
+
+        // --- Data Processing ---
+        function populateRegions() {
+            const regions = [...new Set(rawData.map(d => d.region))];
+            const container = document.getElementById('region-filters');
+            
+            regions.forEach(region => {
+                const btn = document.createElement('button');
+                btn.className = 'region-btn px-4 py-2 rounded-full text-sm font-medium bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition-all hover:border-mas-navy hover:text-mas-navy';
+                btn.textContent = region;
+                btn.onclick = () => filterRegion(region);
+                container.appendChild(btn);
+            });
+        }
+
+        function populateCalculatorDropdown() {
+            const select = document.getElementById('calc-destination');
+            const destinations = [...new Set(rawData.map(d => d.to))].sort();
+            
+            destinations.forEach(dest => {
+                const option = document.createElement('option');
+                option.value = dest;
+                option.textContent = dest;
+                option.className = 'text-slate-800';
+                select.appendChild(option);
+            });
+        }
+
+        // --- Value Calculator Logic ---
+        function setValueTripType(type) {
+            state.valueCalc.tripType = type;
+            
+            // Update toggle UI
+            const onewayBtn = document.getElementById('val-btn-oneway');
+            const roundBtn = document.getElementById('val-btn-round');
+            const pointsLabel = document.getElementById('val-points-label');
+            const taxLabel = document.getElementById('val-tax-label');
+            const marketLabel = document.getElementById('val-market-label');
+            
+            if (type === 'oneway') {
+                onewayBtn.className = 'flex-1 py-2 rounded-md text-sm font-medium transition-all bg-white text-mas-navy shadow-sm border border-slate-200';
+                roundBtn.className = 'flex-1 py-2 rounded-md text-sm font-medium transition-all text-slate-600 hover:text-mas-navy';
+                pointsLabel.textContent = '(One-way)';
+                taxLabel.textContent = '(One-way)';
+                marketLabel.textContent = '(One-way)';
+            } else {
+                onewayBtn.className = 'flex-1 py-2 rounded-md text-sm font-medium transition-all text-slate-600 hover:text-mas-navy';
+                roundBtn.className = 'flex-1 py-2 rounded-md text-sm font-medium transition-all bg-white text-mas-navy shadow-sm border border-slate-200';
+                pointsLabel.textContent = '(Return)';
+                taxLabel.textContent = '(Return)';
+                marketLabel.textContent = '(Return)';
+            }
+            
+            // Convert existing values if present
+            const pointsInput = document.getElementById('val-points');
+            const taxInput = document.getElementById('val-tax');
+            
+            if (pointsInput.value && taxInput.value) {
+                const currentPoints = parseFloat(pointsInput.value);
+                const currentTax = parseFloat(taxInput.value);
+                
+                if (type === 'round') {
+                    // Converting from one-way to round
+                    // But careful: if current values look like one-way (38k), double them
+                    // If they already look like round (76k), don't double
+                    // Heuristic: if points < 50k, probably one-way for international
+                    if (currentPoints < 50000) {
+                        pointsInput.value = Math.round(currentPoints * 2);
+                    }
+                    // Tax: if < 400, probably one-way tax, double it
+                    if (currentTax < 400) {
+                        taxInput.value = Math.round(currentTax * 2);
+                    }
+                } else {
+                    // Converting from round to one-way
+                    // If points > 50k, probably round, halve them
+                    if (currentPoints > 50000) {
+                        pointsInput.value = Math.round(currentPoints / 2);
+                    }
+                    // Tax: if > 400, probably round tax, halve it
+                    if (currentTax > 400) {
+                        taxInput.value = Math.round(currentTax / 2);
+                    }
+                }
+                calculateValue();
+            }
+        }
+
+        // FIXED: This function now correctly handles the data
+        // oneWayPoints = single way points (e.g., 38300)
+        // returnTax = return trip tax as provided by user (e.g., 687) - NOT one way
+        function fillValueCalc(destName, oneWayPoints, returnTax) {
+            const tripType = state.valueCalc.tripType;
+            
+            if (tripType === 'round') {
+                // For round trip: points x2, tax stays as provided (already return)
+                document.getElementById('val-points').value = oneWayPoints * 2;
+                document.getElementById('val-tax').value = returnTax;
+            } else {
+                // For one way: points stay, tax /2
+                document.getElementById('val-points').value = oneWayPoints;
+                document.getElementById('val-tax').value = Math.round(returnTax / 2);
+            }
+            
+            calculateValue();
+            
+            // Smooth scroll to calculator
+            document.querySelector('.glass-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function calculateValue() {
+            const points = parseFloat(document.getElementById('val-points').value) || 0;
+            const tax = parseFloat(document.getElementById('val-tax').value) || 0;
+            const market = parseFloat(document.getElementById('val-market').value) || 0;
+            
+            const netValue = market - tax;
+            const costBasis = 0.02; // RM0.02 per point
+            const threshold = 0.035; // RM0.035 per point
+            
+            document.getElementById('val-net').textContent = 'RM' + netValue.toLocaleString();
+            document.getElementById('val-net-calc').textContent = `RM${market} - RM${tax}`;
+            
+            if (points > 0 && market > 0) {
+                const valuePerPoint = netValue / points;
+                document.getElementById('val-per-point').textContent = 'RM' + valuePerPoint.toFixed(3);
+                
+                const margin = valuePerPoint - costBasis;
+                const marginEl = document.getElementById('val-margin');
+                marginEl.textContent = (margin >= 0 ? '+' : '') + 'RM' + margin.toFixed(3);
+                marginEl.className = 'font-mono font-bold ' + (margin >= 0 ? 'text-green-600' : 'text-red-600');
+                
+                const verdictEl = document.getElementById('val-verdict');
+                if (valuePerPoint >= threshold) {
+                    verdictEl.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold mb-4 value-good';
+                    verdictEl.innerHTML = '<i data-lucide="check-circle" class="w-4 h-4"></i><span>Worth It! (≥RM0.035)</span>';
+                } else if (valuePerPoint >= costBasis) {
+                    verdictEl.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold mb-4 bg-yellow-100 text-yellow-700 border border-yellow-300';
+                    verdictEl.innerHTML = '<i data-lucide="alert-circle" class="w-4 h-4"></i><span>Break Even (≥RM0.02)</span>';
+                } else {
+                    verdictEl.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold mb-4 value-bad';
+                    verdictEl.innerHTML = '<i data-lucide="x-circle" class="w-4 h-4"></i><span>Not Worth (<RM0.02)</span>';
+                }
+                lucide.createIcons();
+            } else {
+                document.getElementById('val-per-point').textContent = 'RM0.000';
+                document.getElementById('val-margin').textContent = '-';
+                document.getElementById('val-margin').className = 'font-mono font-bold text-slate-400';
+                const verdictEl = document.getElementById('val-verdict');
+                verdictEl.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold mb-4 bg-slate-200 text-slate-600';
+                verdictEl.innerHTML = '<i data-lucide="minus" class="w-4 h-4"></i><span>Enter values</span>';
+                lucide.createIcons();
+            }
+        }
+
+        // --- Filtering & Sorting ---
+        function filterRegion(region) {
+            state.filters.region = region;
+            
+            document.querySelectorAll('.region-btn').forEach(btn => {
+                if ((region === 'All' && btn.textContent === 'All') || btn.textContent === region) {
+                    btn.className = 'region-btn px-4 py-2 rounded-full text-sm font-medium bg-mas-navy text-white whitespace-nowrap transition-all shadow-md shadow-blue-900/20';
+                } else {
+                    btn.className = 'region-btn px-4 py-2 rounded-full text-sm font-medium bg-white text-slate-600 border border-slate-200 whitespace-nowrap transition-all hover:border-mas-navy hover:text-mas-navy';
+                }
+            });
+            
+            applyFilters();
+        }
+
+        function updateRangeLabel() {
+            const val = document.getElementById('points-range').value;
+            document.getElementById('range-value').textContent = val >= 1000 ? (val/1000) + 'k' : val;
+            state.filters.maxPoints = parseInt(val);
+        }
+
+        function applyFilters() {
+            state.filters.search = document.getElementById('search-input').value.toLowerCase();
+            state.filters.class = document.getElementById('class-filter').value;
+            
+            state.filtered = state.data.filter(row => {
+                if (state.filters.region !== 'All' && row.region !== state.filters.region) return false;
+                if (state.filters.search && !row.to.toLowerCase().includes(state.filters.search)) return false;
+                
+                const points = state.filters.class === 'business' ? row.business : 
+                              state.filters.class === 'economy' ? row.economy : 
+                              Math.min(row.economy, row.business);
+                if (points > state.filters.maxPoints) return false;
+                
+                return true;
+            });
+            
+            renderGrid();
+        }
+
+        function sortBy(key) {
+            if (state.sort.key === key) {
+                state.sort.order = state.sort.order === 'asc' ? 'desc' : 'asc';
+            } else {
+                state.sort.key = key;
+                state.sort.order = 'asc';
+            }
+            
+            state.filtered.sort((a, b) => {
+                let valA = a[key];
+                let valB = b[key];
+                
+                if (typeof valA === 'string') valA = valA.toLowerCase();
+                if (typeof valB === 'string') valB = valB.toLowerCase();
+                
+                if (valA < valB) return state.sort.order === 'asc' ? -1 : 1;
+                if (valA > valB) return state.sort.order === 'asc' ? 1 : -1;
+                return 0;
+            });
+            
+            renderGrid();
+        }
+
+        function resetFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('points-range').value = 200000;
+            updateRangeLabel();
+            filterRegion('All');
+        }
+
+        // --- Rendering ---
+        function renderGrid() {
+            const tbody = document.getElementById('grid-body');
+            const emptyState = document.getElementById('empty-state');
+            
+            tbody.innerHTML = '';
+            
+            if (state.filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+            
+            state.filtered.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'row-hover border-b border-slate-50 transition-colors animate-fade-in';
+                tr.style.animationDelay = (index * 0.03) + 's';
+                
+                const isCompared = state.comparison.find(c => c.to === row.to);
+                
+                tr.innerHTML = `
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-mas-navy border border-blue-100">
+                            ${row.region}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="font-medium text-slate-900">${row.to}</div>
+                        <div class="text-xs text-slate-500">From ${row.from}</div>
+                    </td>
+                    <td class="px-6 py-4 text-right font-mono font-medium text-slate-700 ${state.filters.class === 'business' ? 'opacity-30' : ''}">
+                        ${row.economy.toLocaleString()}
+                    </td>
+                    <td class="px-6 py-4 text-right font-mono font-medium text-slate-700 ${state.filters.class === 'economy' ? 'opacity-30' : ''}">
+                        ${row.business.toLocaleString()}
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold tax-badge font-mono">
+                            RM ${row.tax_myr}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center justify-center gap-2">
+                            <button onclick="toggleCompare('${row.to.replace(/'/g, "\\'")}')" 
+                                class="p-2 rounded-lg transition-colors ${isCompared ? 'bg-mas-gold text-mas-navy' : 'hover:bg-slate-100 text-slate-400 hover:text-mas-navy'}"
+                                title="${isCompared ? 'Remove from comparison' : 'Add to comparison'}">
+                                <i data-lucide="${isCompared ? 'check' : 'plus'}" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="quickBook('${row.to.replace(/'/g, "\\'")}')" class="px-3 py-1.5 bg-mas-navy text-white text-xs font-medium rounded-lg hover:bg-blue-900 transition-colors shadow-sm shadow-blue-900/20">
+                                Book
+                            </button>
+                        </div>
+                    </td>
+                `;
+                
+                tbody.appendChild(tr);
+            });
+            
+            lucide.createIcons();
+        }
+
+        function renderSweetSpots() {
+            // Sort by economy points (best value)
+            const spots = [...rawData]
+                .filter(r => r.economy < 15000) // Only show "affordable" ones
+                .sort((a, b) => a.economy - b.economy)
+                .slice(0, 3);
+            const container = document.getElementById('sweet-spots');
+            
+            container.innerHTML = spots.map((spot, i) => `
+                <div class="bg-white rounded-lg p-3 border border-slate-200 shadow-sm flex items-center justify-between group hover:border-mas-gold transition-colors cursor-pointer" onclick="selectDestination('${spot.to.replace(/'/g, "\\'")}')">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full ${i === 0 ? 'bg-yellow-100 text-yellow-700' : 'bg-slate-100 text-slate-600'} flex items-center justify-center font-bold text-sm">
+                            ${i + 1}
+                        </div>
+                        <div>
+                            <div class="font-semibold text-slate-800 text-sm">${spot.to.split(',')[0]}${spot.to.includes(',') ? '...' : ''}</div>
+                            <div class="text-xs text-slate-500">${spot.region}</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="font-mono font-bold text-mas-navy">${spot.economy.toLocaleString()}</div>
+                        <div class="text-[10px] text-slate-400">+RM${spot.tax_myr}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- Top Calculator Logic ---
+        function setTripType(type) {
+            state.calculator.tripType = type;
+            document.getElementById('btn-oneway').className = `flex-1 py-2 rounded-md text-sm font-medium transition-all ${type === 'oneway' ? 'bg-white/20 text-white shadow-sm' : 'text-blue-200 hover:text-white'}`;
+            document.getElementById('btn-round').className = `flex-1 py-2 rounded-md text-sm font-medium transition-all ${type === 'round' ? 'bg-white/20 text-white shadow-sm' : 'text-blue-200 hover:text-white'}`;
+            calculatePoints();
+        }
+
+        function setClass(cls) {
+            state.calculator.class = cls;
+            document.getElementById('btn-economy').className = `flex-1 py-2 rounded-md text-sm font-medium transition-all ${cls === 'economy' ? 'bg-white/20 text-white shadow-sm' : 'text-blue-200 hover:text-white'}`;
+            document.getElementById('btn-business').className = `flex-1 py-2 rounded-md text-sm font-medium transition-all ${cls === 'business' ? 'bg-white/20 text-white shadow-sm' : 'text-blue-200 hover:text-white'}`;
+            calculatePoints();
+        }
+
+        function selectDestination(dest) {
+            document.getElementById('calc-destination').value = dest;
+            calculatePoints();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function calculatePoints() {
+            const dest = document.getElementById('calc-destination').value;
+            state.calculator.destination = dest;
+            
+            if (!dest) {
+                document.getElementById('result-points').textContent = '0';
+                document.getElementById('result-tax').textContent = '0';
+                document.getElementById('calc-breakdown').textContent = 'Select a destination to see details';
+                document.getElementById('points-progress').style.width = '0%';
+                return;
+            }
+            
+            const row = rawData.find(r => r.to === dest);
+            if (!row) return;
+            
+            let points = state.calculator.class === 'economy' ? row.economy : row.business;
+            let tax = row.tax_myr;
+            let breakdown = `${state.calculator.class === 'economy' ? 'Economy' : 'Business'} Saver: ${points.toLocaleString()} pts`;
+            let taxBreakdown = `Tax: RM${tax} one-way`;
+            
+            if (state.calculator.tripType === 'round') {
+                points *= 2;
+                tax *= 2;
+                breakdown += ' × 2 (Round-trip)';
+                taxBreakdown = `Tax: RM${tax} return`;
+            }
+            
+            animateValue('result-points', parseInt(document.getElementById('result-points').textContent.replace(/,/g, '')) || 0, points, 500);
+            animateValue('result-tax', parseInt(document.getElementById('result-tax').textContent.replace(/,/g, '')) || 0, tax, 500);
+            
+            document.getElementById('calc-breakdown').textContent = breakdown;
+            document.getElementById('tax-breakdown').textContent = taxBreakdown;
+            
+            const percentage = Math.min((points / 200000) * 100, 100);
+            document.getElementById('points-progress').style.width = percentage + '%';
+        }
+
+        function animateValue(id, start, end, duration) {
+            const obj = document.getElementById(id);
+            const range = end - start;
+            const minTimer = 50;
+            let stepTime = Math.abs(Math.floor(duration / range));
+            stepTime = Math.max(stepTime, minTimer);
+            
+            let startTime = new Date().getTime();
+            let endTime = startTime + duration;
+            let timer;
+            
+            function run() {
+                let now = new Date().getTime();
+                let remaining = Math.max((endTime - now) / duration, 0);
+                let value = Math.round(end - (remaining * range));
+                obj.textContent = value.toLocaleString();
+                if (value == end) clearInterval(timer);
+            }
+            
+            timer = setInterval(run, stepTime);
+            run();
+        }
+
+        // --- Comparison Logic ---
+        function toggleCompare(dest) {
+            const index = state.comparison.findIndex(c => c.to === dest);
+            
+            if (index > -1) {
+                state.comparison.splice(index, 1);
+            } else {
+                if (state.comparison.length >= 3) {
+                    showToast('You can only compare up to 3 destinations', 'error');
+                    return;
+                }
+                const row = rawData.find(r => r.to === dest);
+                state.comparison.push(row);
+            }
+            
+            updateComparisonUI();
+            renderGrid();
+        }
+
+        function clearComparison() {
+            state.comparison = [];
+            updateComparisonUI();
+            renderGrid();
+        }
+
+        function updateComparisonUI() {
+            const bar = document.getElementById('comparison-bar');
+            const count = document.getElementById('compare-count');
+            const chips = document.getElementById('compare-chips');
+            
+            count.textContent = state.comparison.length;
+            
+            if (state.comparison.length === 0) {
+                bar.classList.add('translate-y-full');
+                return;
+            }
+            
+            bar.classList.remove('translate-y-full');
+            
+            chips.innerHTML = state.comparison.map(c => `
+                <div class="flex items-center gap-2 bg-blue-50 text-mas-navy px-3 py-1.5 rounded-lg border border-blue-100 text-sm font-medium">
+                    ${c.to.split(',')[0]}
+                    <button onclick="toggleCompare('${c.to.replace(/'/g, "\\'")}')" class="hover:text-mas-red">
+                        <i data-lucide="x" class="w-3 h-3"></i>
+                    </button>
+                </div>
+            `).join('');
+            
+            lucide.createIcons();
+        }
+
+        function showComparisonModal() {
+            const modal = document.getElementById('compare-modal');
+            const content = document.getElementById('compare-content');
+            
+            content.innerHTML = `
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    ${state.comparison.map(c => `
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+                            <h4 class="font-bold text-mas-navy mb-1">${c.to}</h4>
+                            <p class="text-xs text-slate-500 mb-4">${c.region}</p>
+                            
+                            <div class="space-y-3">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm text-slate-600">Economy</span>
+                                    <span class="font-mono font-bold text-slate-800">${c.economy.toLocaleString()}</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-1.5">
+                                    <div class="bg-green-500 h-1.5 rounded-full" style="width: ${(c.economy/50000)*100}%"></div>
+                                </div>
+                                
+                                <div class="flex justify-between items-center pt-2 border-t border-slate-200">
+                                    <span class="text-sm text-slate-600">Business</span>
+                                    <span class="font-mono font-bold text-slate-800">${c.business.toLocaleString()}</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-1.5">
+                                    <div class="bg-mas-navy h-1.5 rounded-full" style="width: ${(c.business/200000)*100}%"></div>
+                                </div>
+                                
+                                <div class="flex justify-between items-center pt-2 border-t border-slate-200 bg-green-50 p-2 rounded-lg">
+                                    <span class="text-sm font-medium text-green-800">Tax (MYR) One-Way</span>
+                                    <span class="font-mono font-bold text-green-700">RM${c.tax_myr}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="mt-6 bg-yellow-50 border border-yellow-100 rounded-lg p-4 text-sm text-yellow-800">
+                    <strong class="flex items-center gap-2 mb-1">
+                        <i data-lucide="info" class="w-4 h-4"></i>
+                        Enrich Saver + Tax Note
+                    </strong>
+                    <p class="mb-2">Table shows one-way tax (½ of your return numbers). Double for round-trip calculations.</p>
+                </div>
+            `;
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeComparisonModal() {
+            const modal = document.getElementById('compare-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // --- Charts ---
+        function initCharts() {
+            const regionCounts = {};
+            rawData.forEach(row => {
+                regionCounts[row.region] = (regionCounts[row.region] || 0) + 1;
+            });
+            
+            const doughCtx = document.getElementById('doughnutChart').getContext('2d');
+            new Chart(doughCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(regionCounts),
+                    datasets: [{
+                        data: Object.values(regionCounts),
+                        backgroundColor: [
+                            '#000080', '#DC0000', '#FFD700', '#10B981', '#3B82F6', 
+                            '#F59E0B', '#8B5CF6', '#EC4899', '#6366F1'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 }, padding: 10 } }
+                    }
+                }
+            });
+        }
+
+        // --- Utilities ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const bg = type === 'error' ? 'bg-red-500' : 'bg-mas-navy';
+            
+            toast.className = `${bg} text-white px-6 py-3 rounded-lg shadow-xl flex items-center gap-3 transform translate-x-full transition-transform duration-300`;
+            toast.innerHTML = `
+                <i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle'}" class="w-5 h-5"></i>
+                <span class="font-medium text-sm">${message}</span>
+            `;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+            
+            setTimeout(() => toast.classList.remove('translate-x-full'), 100);
+            
+            setTimeout(() => {
+                toast.classList.add('translate-x-full');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function copyPoints() {
+            const points = document.getElementById('result-points').textContent;
+            const tax = document.getElementById('result-tax').textContent;
+            if (points === '0') return;
+            
+            navigator.clipboard.writeText(`${points} Enrich Points + RM${tax} Tax`);
+            showToast('Points & Tax copied to clipboard!');
+        }
+
+        function quickBook(dest) {
+            showToast(`Redirecting to booking for ${dest.split(',')[0]}...`);
+        }
+
+        function exportCSV() {
+            let csv = 'Region,From,To,Economy,Business,Tax_MYR_OneWay\n';
+            state.filtered.forEach(row => {
+                csv += `${row.region},${row.from},"${row.to}",${row.economy},${row.business},${row.tax_myr}\n`;
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'enrich-saver-rates-with-tax.csv';
+            a.click();
+            
+            showToast('CSV file downloaded (含税费)');
+        }
+
+        document.getElementById('compare-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'compare-modal') closeComparisonModal();
+        });
+    </script>
+</body>
+</html>
